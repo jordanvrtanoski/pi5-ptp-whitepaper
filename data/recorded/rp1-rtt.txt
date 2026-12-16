@@ -1,0 +1,12 @@
+rp1_rtt: GPIO input min 981 p10 1000 median 1037 p90 1055 ns
+rp1_rtt: Ethernet clock min 981 p10 1018 median 1037 p90 1055 ns
+rp1_rtt: GPIO input min 962 p10 1018 median 1037 p90 1055 ns
+rp1_rtt: Ethernet clock min 981 p10 1000 median 1037 p90 1055 ns
+rp1_rtt: GPIO input min 981 p10 1000 median 1037 p90 1055 ns
+rp1_rtt: Ethernet clock min 981 p10 1000 median 1037 p90 1037 ns
+rp1_rtt: GPIO input min 981 p10 1018 median 1037 p90 1055 ns
+rp1_rtt: Ethernet clock min 981 p10 1000 median 1037 p90 1037 ns
+rp1_rtt: GPIO input min 981 p10 1000 median 1037 p90 1055 ns
+rp1_rtt: Ethernet clock min 981 p10 1000 median 1037 p90 1055 ns
+rp1_rtt: GPIO input min 981 p10 1018 median 1037 p90 1055 ns
+rp1_rtt: Ethernet clock min 981 p10 1000 median 1037 p90 1055 ns

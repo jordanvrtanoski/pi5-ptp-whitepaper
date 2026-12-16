@@ -1,0 +1,86 @@
+\section{Build it yourself}\label{sec:replicate}
+Allow a day. Each step ends with a check. Do not go on until it passes.
+
+\subsection{Parts}
+\begin{itemize}
+\item Raspberry Pi~5 with cooler, power supply, memory card (16~GB or more) and wired network
+\item u-blox NEO-7M module with a PPS output, active antenna, five jumper wires. Many cheap modules do not bring the PPS signal to the header. Look for a pin labelled PPS.
+\item For calibration: an oscilloscope with two channels, a reference clock with a 1~PPS output, and a PTP device with a 1~PPS output
+\end{itemize}
+
+\subsection{Step 1: system and wiring}
+Install Ubuntu~26.04 for Raspberry~Pi. Shut down, remove the power and wire the module as in Table~\ref{tab:wiring}. The pins accept at most 3.3~V. Place the antenna under open sky. A window often is not enough: ours worked there with 20 to 34~dBHz, while 40 and more is usual outdoors.
+
+\textit{Check:} the module's power light is on. On many modules a second light blinks once a second when it knows its position. The first time this can take 15~minutes.
+
+\subsection{Step 2: install}
+Copy or clone the repository \code{pi5-ptp-grandmaster} to the Pi, then:
+\begin{lstlisting}
+cd pi5-ptp-grandmaster
+sudo ./install.sh
+sudo reboot
+\end{lstlisting}
+The script checks the hardware, installs the packages, frees the serial port, loads the pulse input, builds the module and starts all services. It saves every file it replaces in \code{/var/backups/ptp-gm}. Wait three minutes after the reboot.
+
+\textit{Check:} \code{sudo ptp-gm-check} ends with ``All good''. Otherwise begin with the first problem it reports, as later ones often follow from it.
+
+\subsection{Step 3: see the mechanism}
+Look at the raw data once, to understand what you have built:
+\begin{lstlisting}
+sudo tail -5 /sys/kernel/debug/pps_rp1_poll/log      # columns: Appendix A
+P=/sys/module/pps_rp1_poll/parameters
+watch -n1 "cat $P/pulses $P/misses $P/skipped $P/phc_off_ns $P/phc_freq_ppb"
+chronyc sources
+\end{lstlisting}
+\textit{Check:} \code{pulses} grows by one each second, \code{misses} and \code{skipped} do not. \code{phc\_off\_ns} moves around zero, mostly within $\pm$40. \code{phc\_freq\_ppb} is the error of your crystal. Ours was near 58\,000, yours will differ. In \code{chronyc sources} the line \code{PPSP} starts with \code{\#*}.
+
+\subsection{Step 4: see the interrupt fail}
+Both pulse sources run side by side, and chrony records them. Compare them for a few minutes:
+\begin{lstlisting}
+sudo awk '$3=="PPS"||$3=="PPSP"' /var/log/chrony/refclocks.log | tail -20
+\end{lstlisting}
+Column 7 is the raw offset. \textit{Check:} the values of \code{PPS} (interrupt) are 8 to 14~µs away from those of \code{PPSP} (PIO) and scatter far more. Now load the CPUs, for example with four times \code{dd if=/dev/zero of=/dev/null bs=64M \&}, and look again. The gap grows. End the load with \code{kill \%1 \%2 \%3 \%4}.
+
+\subsection{Step 5: repeat the tests}
+Use a Pi that no one depends on, and stop the agent first:
+\begin{lstlisting}
+sudo systemctl stop ptp-gm-agent        # afterwards: start
+cd /opt/ptp-gm-web/tools/experiments    # Tests 4 and 6 use files from ../ as well
+sudo ./pps-approaches.sh; ls /var/lib/ptp-gm/results
+\end{lstlisting}
+Run the scripts as root. They write their results to the directory shown in the last line.
+\begin{table}[H]\centering\small\begin{tabularx}{\linewidth}{llrY}\toprule Test & Script & Minutes & You should see\\\midrule
+1 & \code{pps-jitter-exp.sh} & 30 & jitter of several hundred ns in all settings\\
+2 & \code{pps-approaches.sh} & 50 & PIO below 10~ns when idle, polling 200 to 350~ns\\
+3 & \code{pps-round2.sh} & 45 & kernel servo well below 100~ns also while heating, chrony at 16~s worse by orders of magnitude\\
+4 & \code{thermal-cycles.sh} & 15 & PHC within about $\pm$60~ns\\
+5 & \code{coast-test.sh} & 30 & drift of some 0.1 to 7~µs in 60~s. The model is only right for our board.\\
+6 & \code{qerr-ab.sh} & 24 & pulse jitter drops by half or more\\\bottomrule
+\end{tabularx}\caption{Repeating the tests. Tests~1 and 3 need \code{phc2sys-gm.service}, see the README next to the scripts.}\label{tab:repeat}\end{table}
+The first test also depends on an older configuration in which chrony followed the interrupt. With the present one, judge only the pulse jitter.
+
+\subsection{Step 6: adapt the temperature model}
+Run \code{temp-log.sh} in one terminal and \code{thermal-cycles.sh} in another, then \code{phc-temp-model.py}. The last one prints coefficients and errors without GPS, with and without model. Use your coefficients only if the model is clearly better on the second heat cycle. \code{docs/calibration.md} shows where to enter them. Then repeat Test~5.
+
+\subsection{Step 7: calibrate}\label{sec:calibrate}
+This step is the most valuable, and we could not do it.
+\begin{enumerate}
+\item Measure your antenna cable and look up its delay per metre. Enter both on the page \emph{Antenna and GPS}.
+\item Let the PTP device follow the grandmaster over a short direct cable for at least an hour.
+\item Connect its pulse and that of the reference to the oscilloscope, with cables of the same length and type. Trigger on the reference.
+\item Average at least 100 pulses. If the device is late by 80~ns, enter 80 as \emph{Calibration offset}, if it is early enter a negative value. Measure again.
+\item Repeat with a PTP device of another make. The difference shows how much of the offset belongs to the devices.
+\end{enumerate}
+\textit{Check:} our estimate says that the uncorrected offset should be within a few hundred nanoseconds. If yours is in the microseconds, look for a mistake first.
+
+\subsection{Step 8: play a fault}
+Connect a PTP client, start the scenario \emph{GNSS outage and recovery} on the page \emph{Scenarios} and watch the client. \textit{Check:} the announced class goes from 6 to 7, then to 248, and back to 6 after GPS returns.
+
+\subsection{Questions for further work}
+\begin{itemize}
+\item What is the constant offset, and is it the same on a second Pi and after a restart?
+\item Does the assumption of Section~\ref{sec:bias} hold? Step~7 answers it.
+\item How much does a timing receiver with a fixed-position mode improve the pulse?
+\item Does a temperature sensor on the crystal make a better model than the CPU temperature?
+\item How far can the CPU be loaded before clients notice?
+\end{itemize}

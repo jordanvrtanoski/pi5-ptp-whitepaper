@@ -1,0 +1,48 @@
+\section{The software around it}\label{sec:system}
+\begin{figure}[H]\centering
+\begin{tikzpicture}[font=\small,>={Stealth[length=5pt]},b/.style={draw=ink,rounded corners=2pt,minimum height=8mm,minimum width=25mm,align=center,fill=white},k/.style={b,draw=accent,thick},l/.style={font=\scriptsize,fill=white,inner sep=1pt}]
+\node[b](gps){GPS module};\node[k,right=22mm of gps](mod){kernel module};\node[b,right=18mm of mod](phc){PHC};\node[b,right=13mm of phc](ptp){ptp4l};
+\node[b,above=12mm of gps](gpsd){gpsd};\node[b,right=22mm of gpsd](ubx){ubx-timing};\node[b,right=18mm of ubx](chr){chrony};\node[b,right=13mm of chr](ntp){NTP clients};
+\node[b,below=12mm of mod](ag){agent};\node[b,left=22mm of ag](web){web page\\(Docker)};\node[b,right=18mm of ag](gu){guard};\node[b,right=13mm of gu](pc){PTP clients};
+\draw[->](gps)--node[l]{pulse}(mod);\draw[->](mod)--node[l]{steers}(phc);\draw[->](phc)--(ptp);\draw[->](ptp)--(pc);\draw[<->](gps)--node[l]{serial}(gpsd);
+\draw[->](gpsd)--(ubx);\draw[->](ubx)--node[l]{qErr}(mod);\draw[->](gpsd.north)--++(0,5mm)-|node[l,pos=.25]{which second}(chr.north);\draw[->](mod.north east)--node[l]{PPS}(chr.south west);\draw[->](chr)--(ntp);
+\draw[<->](web)--(ag);\draw[->](ag)--node[l]{settings, faults}(mod);\draw[->](mod.south east)--node[l]{state}(gu.north west);\draw[->](gu.north east)--node[l]{class}(ptp.south west);
+\end{tikzpicture}
+\caption{The parts and what they exchange. The agent also configures chrony, ptp4l and the receiver (not drawn).}\label{fig:system}\end{figure}
+
+\subsection{Which second is it?}
+\code{gpsd}~\cite{gpsd} reads the receiver's serial messages and hands the time to \code{chrony}~\cite{chrony}. These messages are only good to some milliseconds, which is enough to number the pulses. The essential lines of the chrony configuration are:
+\begin{lstlisting}
+refclock SOCK /run/chrony.clk.ttyAMA0.sock refid NMEA offset 0.135 delay 0.2 noselect
+refclock PPS /dev/gps-pps-poll refid PPSP lock NMEA poll 0 dpoll 0 maxsamples 8 precision 2e-8 prefer
+\end{lstlisting}
+The value 0.135~s is the delay of the serial messages, estimated on our unit. With \code{poll 0} chrony corrects the system clock every second.
+
+\subsection{Receiver settings}
+The program \code{ubx-timing} sets the receiver to the stationary model, aligns the pulse to UTC, sets the cable delay and enables TIM-TP. It checks the settings every minute, since they are lost when the module loses power.
+
+The cable delay matters: an uncorrected antenna cable makes the clock late by about 5~ns per metre. We measured the direction of the setting by changing it and watching the pulse move: \textbf{a positive value makes the pulse come earlier}, as it should to cancel the delay. The receiver's default is 50~ns~\cite{ubxproto}.
+
+\subsection{PTP service and a driver fault}
+\code{ptp4l} from LinuxPTP~\cite{linuxptp} sends the packets and lets the PHC timestamp them. With the telecom profile G.8275.1~\cite{g82751}, which runs directly on Ethernet, it failed with \code{timed out while polling for tx timestamp}. Table~\ref{tab:macb} shows how we narrowed it down.
+
+\begin{table}[H]\centering\small\begin{tabular}{llrr}\toprule Mode, transport & Checksum offload & Sync sent & Timeouts\\\midrule
+Two-step, Ethernet & on & 0 & 36\\Two-step, UDP & on & 360 & 0\\One-step, Ethernet & on & 360 & 0\\Two-step, Ethernet & off & 360 & 0\\Two-step, UDP & off & 360 & 0\\\bottomrule
+\end{tabular}\caption{Messages sent by \code{ptp4l} in 23~s at 16 per second, with a timestamp timeout of 100~ms instead of the default 10~ms.}\label{tab:macb}\end{table}
+
+The trigger is the transmit checksum offload in the network driver (\code{macb}). We did not trace the fault further inside the driver. Switching the offload off cures it:
+\begin{lstlisting}
+ethtool -K eth0 tx-checksum-ip-generic off
+\end{lstlisting}
+Anyone who runs G.8275.1 on a Pi~5 should know this. The error message recommends a longer timeout, which does not help, but also names a driver fault as the likely cause, which is right.
+
+\subsection{Telling the truth about the state}
+A grandmaster that silently serves a wrong time is worse than none. \code{ptp-gm-guard} checks every second whether pulses arrive, whether the PHC is within 1~µs and whether the seconds are numbered. It announces class~6 after ten good seconds, class~7 for a limited time without pulses (30~s by default) and class~248 afterwards.
+
+\subsection{The web page}
+A container serves the page. It has no privileges and reaches the Pi only through a local socket to \code{ptp-gm-agent}, which accepts a fixed list of commands and checks every value. The page shows the state, the PTP and NTP clients, and lets a signed-in user configure the clock, the antenna, LinuxPTP and the interfaces. An invalid PTP configuration is rolled back.
+
+PTP can be enabled on an interface only if it has hardware timestamps from the steered clock. The Pi's Wi-Fi has none, so it can serve NTP but not PTP. VLAN interfaces on the Ethernet port work for both.
+
+\subsection{Scenarios}
+A scenario is a list of steps, each with a duration and a fault: time step, frequency offset, slow wander, loss of GPS, changed clock class, priority, UTC offset or leap second flag, or silence. A countdown always ends in the normal state, also if the agent crashes. Some faults cannot be simulated on this hardware: anything in synchronous Ethernet, and varying network delay, for which a network emulator between clock and client is the right tool.

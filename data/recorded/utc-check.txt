@@ -1,0 +1,11 @@
+ntp1.usno.navy.mil lookup failed [Errno -2] Name or service not known
+server                  st   n   rtt ms  offset ms   rootdist   allowed range of server minus local
+time.nist.gov            1  85   20.229     +0.017      0.610   -10.707 .. +10.742 ms
+time-a-g.nist.gov        1  85   44.622     +0.176      0.610   -22.745 .. +23.097 ms
+time-a-b.nist.gov        1  85   20.430     +0.217      0.610   -10.609 .. +11.042 ms
+time.cloudflare.com      3  85    4.230     +0.026      9.369   -11.458 .. +11.510 ms
+time.google.com          1  85   10.469     +0.723      0.076   -4.588 .. +6.034 ms
+time.apple.com           1  85   34.987     +2.033      0.198   -15.659 .. +19.725 ms
+time.facebook.com        1  85   20.702     +0.148      0.015   -10.218 .. +10.514 ms
+ptbtime1.ptb.de          1  85  125.663     +1.033      0.069   -61.867 .. +63.933 ms
+intersection: -4.588 .. +6.034 ms

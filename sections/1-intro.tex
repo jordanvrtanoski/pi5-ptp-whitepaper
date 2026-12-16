@@ -1,0 +1,28 @@
+\section{Introduction}
+\subsection{The task}
+Radio networks need a common time. In 5G networks that use time-division duplex, neighbouring cells must start their frames within 3~µs of each other~\cite{ts38133}. The time usually reaches the base stations through the Precision Time Protocol (PTP)~\cite{ieee1588}, and it starts at a \emph{grandmaster}: a clock that is locked to GPS or another satellite system. The ITU-T asks such reference clocks for 100~ns (class PRTC-A) or 40~ns (PRTC-B) against UTC~\cite{itug8272}.
+
+A commercial grandmaster is expensive, and it is built to be right. A lab also needs a clock that can be wrong on purpose: one that loses GPS, drifts or announces a bad quality on command. We therefore built our own. The goals were:
+\begin{enumerate}
+\item PTP and NTP service from one Raspberry Pi~5, with worst-case jitter below $\pm$1~µs against GPS.
+\item The best accuracy that the hardware allows. We hoped for 20~ns end to end, the level of professional equipment. Section~\ref{sec:budget} explains why this setup cannot reach it.
+\item Configuration, monitoring and fault simulation from a web page.
+\end{enumerate}
+
+\subsection{Terms}
+\begin{description}[style=nextline,leftmargin=1.2cm]
+\item[PPS] Pulse per second. A wire that goes high at the start of every second. It says \emph{when} a second starts, but not \emph{which} second it is.
+\item[PHC] PTP hardware clock. A clock inside the Ethernet controller that timestamps PTP packets as they pass. Its quality decides the quality of PTP.
+\item[PCIe] The serial bus between the Pi's main processor and its I/O chip. A read over it takes about 1~µs.
+\item[PIO] Programmable I/O. Tiny processors that run short programs in step with the pins, independent of the CPU.
+\item[ppm, ppb] Parts per million and per billion. A clock that is wrong by 1~ppm drifts 1~µs every second, at 1~ppb it drifts 1~ns.
+\item[TAI, UTC] TAI counts seconds without interruption. UTC includes leap seconds and is 37~s behind TAI in December 2026. PTP distributes TAI together with this offset, NTP distributes UTC. GPS time is 19~s behind TAI.
+\item[Holdover] Running on without GPS, at the last known rate.
+\item[Servo] The control loop that turns a measured time error into a frequency correction.
+\item[Clock class] The number by which a grandmaster announces its state: 6 when locked, 7 in holdover. This clock announces 248 when it is not usable as a reference.
+\end{description}
+
+\subsection{Structure}
+Section~\ref{sec:timing} explains why the interrupt fails and how the PIO replaces it. Sections~\ref{sec:module} and \ref{sec:system} describe the kernel module and the software around it. Section~\ref{sec:tests} reports the tests, Section~\ref{sec:limits} what remains unknown. To build your own, read Sections~\ref{sec:timing} and \ref{sec:module}, then follow Section~\ref{sec:replicate}.
+
+All software is in the repository \code{pi5-ptp-grandmaster}; this text describes commit \code{\codecommit}. The raw data are in this paper's repository, and every plot and almost every measured number is recomputed from them when the PDF is built.

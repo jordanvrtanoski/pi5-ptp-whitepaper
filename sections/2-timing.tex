@@ -1,0 +1,89 @@
+\section{Timing the pulse}\label{sec:timing}
+\subsection{Hardware}
+\begin{figure}[H]\centering
+\begin{tikzpicture}[font=\small,>={Stealth[length=5pt]},b/.style={draw=ink,rounded corners=2pt,minimum height=9mm,align=center,fill=white}]
+\node[b,minimum width=24mm](gps){GPS module\\NEO-7M};
+\node[b,right=18mm of gps,minimum width=20mm](gpio){GPIO 18};
+\node[b,below=5mm of gpio,minimum width=20mm](uart){UART};
+\node[b,right=9mm of gpio,minimum width=18mm,draw=accent,thick](pio){PIO};
+\node[b,above=5mm of pio,minimum width=30mm,draw=accent,thick](phc){Ethernet + PHC};
+\node[b,right=26mm of pio,minimum width=26mm](cpu){CPU (BCM2712)\\54 MHz counter};
+\node[draw=ink,dashed,rounded corners=4pt,fit=(gpio)(uart)(pio)(phc),inner sep=7pt,label={[ink]below:RP1 chip, 200 MHz}](rp){};
+\draw[->](gps)--node[above,font=\scriptsize]{pulse}(gpio);\draw[->](gps.south)|-node[pos=.75,above,font=\scriptsize]{serial}(uart);
+\draw[->](gpio)--(pio);\draw[<->,accent,thick](rp.east|-cpu)--node[above,font=\scriptsize]{PCIe}node[below,font=\scriptsize]{$\sim$1 µs}(cpu);
+\draw[->](phc.north)--++(0,6mm)node[above,font=\scriptsize]{network};
+\end{tikzpicture}
+\caption{The signal path. Pulse input, PIO and network clock are in the same chip, the CPU is on the far side of PCIe.}\label{fig:path}
+\end{figure}
+
+Figure~\ref{fig:path} contains the whole problem and its solution. On the Pi~5 the pins, the PIO and the Ethernet controller with its clock are in a separate chip, the RP1~\cite{rp1}. The CPU reaches them over PCIe. Table~\ref{tab:wiring} lists the wiring.
+
+\begin{table}[H]\centering\small
+\begin{tabular}{llll}\toprule GPS module & Pi header pin & Signal & Purpose\\\midrule
+VCC & 1 & 3.3 V & supply\\GND & 6 & ground &\\TxD & 10 & GPIO 15 (RXD) & date, time, receiver reports\\RxD & 8 & GPIO 14 (TXD) & receiver settings\\PPS & 12 & GPIO 18 & pulse\\\bottomrule
+\end{tabular}\caption{Wiring. The two data lines are crossed.}\label{tab:wiring}\end{table}
+
+The clocks involved are:
+\begin{itemize}
+\item the CPU's architected counter, 54~MHz, 18.5~ns per tick;
+\item the RP1 core clock, nominally 200~MHz~\cite{rp1}, 5~ns per cycle, which drives the PIO;
+\item the PHC, which advances in steps of 20~ns on this board.
+\end{itemize}
+
+\subsection{Why the interrupt fails}
+The usual driver (\code{pps-gpio}, or \code{pps-rp1} on this system) lets the pulse raise an interrupt, and the CPU reads its clock in the interrupt handler. The timestamp then contains the whole path: the interrupt message crosses PCIe, the CPU finishes what it is doing or wakes up from idle, and only then the handler runs.
+
+\begin{figure}[H]\centering\includegraphics{build/fig-irq.pdf}
+\caption{How late the interrupt timestamp is, against the PIO timestamp of the same pulse. 240~pulses per line.}\label{fig:irq}\end{figure}
+
+Figure~\ref{fig:irq} shows the result. In all tests together the delay was never below \lateMin~µs. Its median was between \lateIdleMin{} and \lateIdleMax~µs on an idle system and \lateLoad~µs under load. The jitter alone, \jitIrq~ns in the test of Table~\ref{tab:round1}, can be averaged away. The offset cannot: it looks exactly like a correct pulse that comes later, and it changes with the load. We had missed this at first, because the interrupt was the only thing we measured with. \textbf{A clock cannot show its own constant error.} It takes a second, independent method.
+
+\subsection{Asking the PIO how old the pulse is}
+The PIO sees the pin directly. Its program waits for the rising edge and then counts down a register, one step every five cycles (25~ns), for as long as the pin stays high. The CPU may ask for the count at any time by writing a word into the PIO's input queue. We call this a \emph{ping}. The PIO answers with its count and carries on counting. Listing~\ref{lst:pio} is the complete program.
+
+\begin{lstlisting}[caption={The PIO program. One pass through lines 3 to 8 takes five cycles.},label=lst:pio]
+0  wait 0 pin 0       ; wait until the pulse is over
+1  wait 1 pin 0       ; rising edge of the next pulse
+2  mov  x, ~null      ; x = 0xffffffff
+3  jmp  pin, 5        ; pin still high?
+4  jmp  0             ; no: pulse over, start again
+5  pull noblock       ; queue empty: osr = x, otherwise the ping (0)
+6  mov  y, osr
+7  jmp  x!=y, 9       ; different: there was a ping
+8  jmp  x--, 3        ; count and repeat
+9  mov  isr, x        ; answer with the count
+10 push noblock
+11 jmp  x--, 3
+\end{lstlisting}
+
+The trick is in line~5. A \code{pull} on an empty queue copies register \code{x} to \code{osr}~\cite{rp2040}. Line~7 can therefore tell a ping from an empty queue by a comparison that always takes the same time.
+
+For a ping, the CPU reads its counter ($c_0$), writes the word, reads any RP1 register, and reads its counter again ($c_1$). PCIe keeps a read behind an earlier write, so the write has arrived when the read returns. We take the middle of the interval as the time of arrival:
+\begin{equation}
+t_\mathrm{edge}=\frac{c_0+c_1}{2}-\big(5n+2i\big)\cdot 5\,\mathrm{ns}-12.5\,\mathrm{ns}.\label{eq:edge}
+\end{equation}
+Here $n$ is the number of completed steps and $i$ the number of earlier pings of this pulse, each of which cost two extra cycles. The constant comes from counting cycles: about 25~ns pass from the edge to the first step (two stages of input synchroniser, the \code{wait}, the \code{mov}), and on average a ping waits half a step, 12.5~ns, before it is seen.
+
+\begin{figure}[H]\centering
+\begin{tikzpicture}[font=\small,>={Stealth[length=5pt]},x=1mm,y=1mm]
+\draw[thick](0,20)--(15,20)--(15,28)--(125,28);\node[left]at(0,24){pulse};
+\node[left]at(0,12){PIO};\foreach \x in {17,20,...,122}\draw[accent](\x,9)--(\x,14);\draw[accent](15,9)--(125,9);
+\node[left]at(0,0){CPU};\draw(0,-2)--(125,-2);\draw[fill=soft,draw=accent](78,-2)rectangle(108,3);\node at(93,.5){\scriptsize ping};
+\node[below]at(78,-2){$c_0$};\node[below]at(108,-2){$c_1$};\draw[->,accent,thick](78,3)--(93,9);\draw[->,accent,thick](93,9)--(108,3);
+\draw[<->](15,16.5)--node[above=-1pt,fill=white,inner sep=1pt]{\scriptsize $n$ steps of 25 ns}(93,16.5);\draw[dashed,ink](15,30)--(15,-6);\node[below]at(15,-6){\scriptsize $t_\mathrm{edge}$};
+\draw[<->](15,-10)--node[below]{\scriptsize about 50 µs, the CPU may be late}(78,-10);
+\end{tikzpicture}
+\caption{One ping. It does not matter when the CPU asks, because the PIO knows how long ago the edge was. Not to scale.}\label{fig:ping}\end{figure}
+
+The module sends 24 pings per pulse. It keeps those whose duration $c_1-c_0$ is within two counter ticks of the shortest and averages them. Slow pings were held up by other traffic, and their middle is not reliable. Averaging also helps against the 18.5~ns resolution of the CPU counter.
+
+\subsection{What remains unknown}\label{sec:bias}
+Equation~\eqref{eq:edge} assumes that the write arrives in the middle of the interval. We cannot check this, because only the round trip is measurable. The true arrival is somewhere between $c_0$ and $c_1$. The shortest ping takes \rttPingMin{} to \rttPingMax~ns, so a \emph{constant} error of up to $\pm$0.6~µs is possible. It applies to the system clock and to NTP.
+
+PTP is better off. Its clock is also in the RP1 and is read over the same link. Let a request need the unknown time $f$ from the CPU to the chip, a ping the round trip $R_w$ and a PHC read the round trip $R_r$. The middle of a ping misses the arrival of the write by $R_w/2-f$, the middle of a PHC read misses its arrival by $R_r/2-f$. The module compares the two, and $f$ cancels:
+\begin{equation}
+\varepsilon_\mathrm{PHC}=\frac{R_w-R_r}{2}.
+\end{equation}
+This is the case in which the write leaves the CPU at once. If it waits in the CPU for the whole extra time $R_w-R_r$ instead, the sign turns. The truth lies between these, so $|\varepsilon_\mathrm{PHC}|\le(R_w-R_r)/2$. We measured $R_r=\rttPhc$~ns for the PHC and the same \rttGpio~ns for the GPIO block (median of 960~reads each, six runs). Accepted pings take up to about 1.26~µs, which gives \textbf{about $\pm$0.11~µs}.
+
+This bound rests on one assumption: requests reach the PIO as fast as the Ethernet block. Equal round trips support it but do not prove it. Only a reference clock can (Section~\ref{sec:calibrate}).

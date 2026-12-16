@@ -1,0 +1,44 @@
+\section{The kernel module}\label{sec:module}
+The module \code{pps\_rp1\_poll} has about 1000 lines and is built for each kernel by DKMS, so the kernel itself stays unmodified. It runs one real-time thread (\code{SCHED\_FIFO}) bound to CPU~3.
+
+\subsection{One second in the life of the thread}
+\begin{enumerate}
+\item \textbf{Sleep} until 50~µs after the next expected edge. The last interval between two edges is the prediction. The CPU is free in the meantime.
+\item \textbf{Measure}, with interrupts off: 24~pings, then 16~reads of the PHC's nanosecond register. This takes less than 0.1~ms.
+\item \textbf{Check.} The pings must agree within 300~ns and the edge must be where it was expected. Otherwise the pulse is dropped. A missing pulse does little harm, a wrong one moves the clock.
+\item \textbf{Publish} the edge as a standard PPS source~\cite{rfc2783,kernelpps}. chrony uses it for the system clock.
+\item \textbf{Steer} the PHC, as described below.
+\end{enumerate}
+After three failed seconds in a row the thread searches for the pulse again by looking at the pin every 20 to 40~µs.
+
+The first version also polled the pin in a tight loop around the expected edge. That method is still available (\code{mode=0} and \code{1}) and was valuable: it needs no PIO, so the two methods could check each other. It is no longer the default, because it blocks a CPU and adds nothing to the accuracy.
+
+\subsection{Phase of the network clock}
+Each PHC read gives a value and the middle of its own interval, exactly like a ping. Subtracting the age of the edge at that moment yields the phase $x_k$ of the PHC at edge $k$. The result is taken within $\pm$0.5~s, as a pulse does not name its second. Every eight pulses, and whenever the phase is off by more than 20~µs, the thread compares the whole seconds with the system clock plus 37~s (TAI). chrony has numbered that clock from the GPS time messages.
+
+\subsection{The servo}
+The frequency correction $u_k$ applied after edge $k$ is
+\begin{align}
+f_k&=f_{k-1}-b\,\frac{x_k}{\Delta t}, & u_k&=f_k-a\,x_k, & b&=\frac{a^2}{2-a},
+\end{align}
+with $x_k$ in ns, the interval $\Delta t$ in s (normally 1) and $f,u$ in ppb. The term $a\,x_k$ removes the share $a$ of the error within the next second. $f$ learns the frequency error of the crystal, about 58~ppm here. The relation between $a$ and $b$ is the one that Benedict and Bordner derived for tracking a moving target in noise~\cite{benedict}, and it leaves a single number to choose. We use $a=0.6$, hence $b\approx0.26$. Section~\ref{sec:round2} shows the choice.
+
+The PHC is set through the kernel's PTP clock interface, the same one that LinuxPTP uses. Two rules complete the servo:
+\begin{itemize}
+\item \textbf{Steps.} Above 20~µs the clock is stepped, not steered.
+\item \textbf{Learning after a step.} If the phase is far off again one second after a step, the frequency is wrong, and the module takes the drift as a measurement of it. Without this rule a cold start never settled: with 58~ppm the clock ran off by more than 20~µs every second, was stepped again, and the servo learned nothing.
+\end{itemize}
+\textbf{Nothing else may steer this clock.} In particular, \code{phc2sys} must not run towards it.
+
+\subsection{Without GPS: temperature feed-forward}
+When pulses stop, the PHC keeps the last frequency, averaged over about 20~s. The crystal then drifts mainly with temperature. The module corrects for it with
+\begin{equation}
+\Delta f=c_1\,\Delta T_{40}+c_2\,\Delta T_{240},
+\end{equation}
+where $T_{40}$ and $T_{240}$ are the CPU temperature smoothed with time constants of 40~s and 240~s, and $\Delta$ is the change since the pulses stopped. The fit in Section~\ref{sec:coast} gave \tcOne~ppb/°C for $c_1$ and \tcTwo~ppb/°C for $c_2$. The slow term dominates: the heat needs minutes to reach the crystal. \textbf{These coefficients belong to our board.} While GPS is present the model has no influence.
+
+\subsection{The receiver's rounding error}\label{sec:qerr}
+The receiver can place its pulse only on a tick of its own clock, so each pulse is wrong by up to about 10~ns. It reports this error beforehand in the message TIM-TP, field \code{qErr}~\cite{ubxproto}. A helper program passes the value to the module together with the second it belongs to. The module uses it for exactly that second, and adds it: the true second is at edge~$+$~qErr. The description of the sign is easy to misread, so we tested all variants (Section~\ref{sec:qerrtest}).
+
+\subsection{Faults on purpose}
+For simulations the servo can be given a target other than zero. The target jumps (\code{sim\_goto\_ns}) or grows steadily (\code{sim\_rate\_ppb}). The servo keeps working and holds the PHC at the wrong time as accurately as it otherwise holds the right one. The deviation is limited to 100~ms, and only PTP is affected, not the system clock.

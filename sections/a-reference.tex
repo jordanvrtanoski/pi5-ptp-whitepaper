@@ -1,0 +1,34 @@
+\section{Reference}
+\subsection{Pulse log}
+\code{/sys/kernel/debug/pps\_rp1\_poll/log} holds the last 4096 pulses, one line each.
+\begin{longtable}{>{\raggedright\arraybackslash}p{10mm}>{\raggedright\arraybackslash}p{42mm}>{\raggedright\arraybackslash}p{95mm}}\toprule No. & Name & Meaning\\\midrule\endhead
+1 & \code{real\_ns} & pulse on the system clock, ns since 1970\\
+2, 3 & \code{gap\_ns}, \code{coarse\_minus\_fine\_ns} & polling interval and its difference to the PIO result (modes 0 and 1)\\
+4 & \code{ping\_spread\_ns} & disagreement of the accepted pings\\
+5 & \code{ping\_rtt\_ns} & duration of the fastest ping\\
+6 & \code{pings\_used} & accepted pings of 24\\
+7 & \code{raw\_ps} & pulse on the free-running CPU counter, ps\\
+8 & \code{phc\_off\_ns} & PHC minus raw pulse\\
+9 & \code{phc\_freq\_ppb} & frequency correction in force before the pulse\\
+10 & \code{qerr\_ps} & rounding error from the receiver, $-2147483648$ if unknown. The steered quantity is column 8 plus column 10 in ns.\\\bottomrule
+\end{longtable}
+Files recorded with older versions of the module have fewer columns.
+
+\subsection{Important module parameters}
+In \code{/sys/module/pps\_rp1\_poll/parameters/}:
+\begin{longtable}{>{\raggedright\arraybackslash}p{44mm}>{\raggedright\arraybackslash}p{22mm}>{\raggedright\arraybackslash}p{80mm}}\toprule Name & Value & Meaning\\\midrule\endhead
+\code{mode} & 2 & 0 polling, 1 polling and PIO, 2 PIO only\\
+\code{gpio}, \code{cpu} & 18, 3 & input pin, CPU of the thread (only when loading)\\
+\code{late\_us} & 50 & time of the measurement after the expected edge\\
+\code{steer\_phc} & 1 & steer the network clock\\
+\code{gain\_permille} & 600 & servo gain $a$ times 1000\\
+\code{tai\_offset} & 37 & TAI minus UTC in s. Change it when a leap second is announced.\\
+\code{calib\_ns} & 0 & constant added to every pulse timestamp of the PPS source. It does not move the PHC. Use the calibration on the web page for both.\\
+\code{temp\_comp}, \code{tc1\_mppb}, \code{tc2\_mppb} & 1, $-5160$, $-20990$ & temperature model, coefficients in ppb/°C times 1000\\
+\code{qerr\_comp} & 1 & use the receiver's rounding error\\
+\code{coast\_test} & 0 & 1: act as if GPS were lost, keep recording\\
+\code{sim\_goto\_ns}, \code{sim\_rate\_ppb}, \code{sim\_reset} & & simulated offset, ramp, back to zero\\\bottomrule
+\end{longtable}
+
+\subsection{Data of this paper}
+The directory \code{data} of this repository contains the recordings. \code{data/README.md} describes them. \code{make} recomputes the results and builds the PDF in a container. \code{make analysis} prints all numbers.

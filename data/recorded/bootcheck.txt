@@ -1,0 +1,68 @@
+### Boot check started 2026-12-16T01:02:45Z, uptime 16.33s
+--- kernel cmdline console:
+console=tty1
+--- devices:
+lrwxrwxrwx 1 root root          4 Dec 15 19:02 /dev/gps-pps -> pps1
+crw-rw---- 1 root dialout 204, 64 Dec 15 19:02 /dev/ttyAMA0
+/sys/class/pps/pps0: ptp0
+/sys/class/pps/pps1: pps@.-1
+--- services:
+chrony: active
+gpsd: active
+ptp4l-gm: active
+phc2sys-gm: active
+eth0-coalesce: active
+serial-getty@ttyAMA0: inactive
+--- coalescing:
+rx-usecs:	4
+tx-usecs:	4
+### Measurement window: 2026-12-16 01:07:45 UTC + 600s
+--- chronyc sources:
+MS Name/IP address         Stratum Poll Reach LastRx Last sample               
+===============================================================================
+#* PPS                           0   4   377    15   -179ns[ -206ns] +/-  144ns
+#? NMEA                          0   4   377    13  -3873us[-3873us] +/-  101ms
+^- ntp-nts-2.ps5.canonical.>     2   6   377    56   -738us[ -739us] +/-   59ms
+^- ntp-nts-3.ps5.canonical.>     2   6   377    55  -3399us[-3399us] +/-   57ms
+^- ntp-nts-2.ps6.canonical.>     2   6   377    54  +2534us[+2533us] +/-   48ms
+^- ntp-nts-3.ps6.canonical.>     2   6   377    54    -60us[  -60us] +/-   48ms
+^- ntp-nts-1.ps6.canonical.>     2   6   377    55  +8602us[+8602us] +/-   59ms
+--- chronyc tracking:
+Reference ID    : 50505300 (PPS)
+Stratum         : 1
+Ref time (UTC)  : Wed Dec 16 01:17:30 2026
+System time     : 0.000000052 seconds slow of NTP time
+Last offset     : -0.000000027 seconds
+RMS offset      : 0.000115617 seconds
+Frequency       : 6.180 ppm slow
+Residual freq   : -0.000 ppm
+Skew            : 0.002 ppm
+Root delay      : 0.000000001 seconds
+Root dispersion : 0.000016829 seconds
+Update interval : 16.0 seconds
+Leap status     : Normal
+--- PTP time properties:
+		currentUtcOffset      37
+		currentUtcOffsetValid 1
+		ptpTimescale          1
+		timeTraceable         1
+		frequencyTraceable    1
+		timeSource            0x20
+--- ptp4l port state:
+		portState               MASTER
+--- PPS raw offsets during window (chrony refclocks.log):
+n=639 mean=52ns stdev=948ns p1=-2142 p50=41 p99=2144 min=-2778 max=6334
+--- chrony system clock offset during window (tracking.log, ns):
+n=38 mean=8ns stdev=156ns min=-248 max=647
+--- phc2sys system->PHC offsets during window (ns):
+n=9622 mean=0ns stdev=20ns p1=-43 p50=0 p99=42 min=-60 max=56
+--- errors since boot:
+      1 Could not connect to [2620:2d:4002:1::3123]:4460 (4.ntp.ubuntu.com) : Network is unreachable
+      1 Could not connect to [2620:2d:4002:1::2123]:4460 (3.ntp.ubuntu.com) : Network is unreachable
+--- AppArmor denials since boot:
+[   13.217018] audit: type=1400 audit(1797382962.561:191): apparmor="DENIED" operation="ptrace" class="ptrace" profile="/usr/sbin/gpsd" pid=1152 comm="gpsd" requested_mask="read" denied_mask="read" peer="nc.openbsd"
+[   13.217021] audit: type=1400 audit(1797382962.561:192): apparmor="DENIED" operation="ptrace" class="ptrace" profile="/usr/sbin/gpsd" pid=1152 comm="gpsd" requested_mask="read" denied_mask="read" peer="nc.openbsd"
+[   13.217024] audit: type=1400 audit(1797382962.561:193): apparmor="DENIED" operation="ptrace" class="ptrace" profile="/usr/sbin/gpsd" pid=1152 comm="gpsd" requested_mask="read" denied_mask="read" peer="nc.openbsd"
+[   13.217211] audit: type=1400 audit(1797382962.561:194): apparmor="DENIED" operation="ptrace" class="ptrace" profile="/usr/sbin/gpsd" pid=1152 comm="gpsd" requested_mask="read" denied_mask="read" peer="ptp4l"
+[   13.217217] audit: type=1400 audit(1797382962.561:195): apparmor="DENIED" operation="ptrace" class="ptrace" profile="/usr/sbin/gpsd" pid=1152 comm="gpsd" requested_mask="read" denied_mask="read" peer="ptp4l"
+### Done 2026-12-16T01:17:47Z

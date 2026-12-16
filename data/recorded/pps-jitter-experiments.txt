@@ -1,0 +1,39 @@
+### PPS jitter experiment 2026-12-16T02:32:22Z
+=== 1 baseline (all IRQs CPU0, ondemand)   [2026-12-16 02:33:22 UTC, 300s]  PPS IRQ per-CPU count before: 5406,0,0,43 after: 5706,0,0,43  gov=ondemand
+  raw PPS offset : n=300 stdev=   949 ns  p1= -1476 p99=  2679 min= -2151 max=  5887
+  pulse jitter   : stdev(diff)/sqrt2=   797 ns   |diff| p99=  3062 max=  6225
+  system clock   : n=19 mean= -148 ns stdev=  290 ns max|x|= 1145 ns
+  sys->PHC       : stdev=  23 ns p99|x|=66 ns
+=== 2 IRQ split (PPS->CPU3, uart+eth0->CPU1)   [2026-12-16 02:39:22 UTC, 300s]  PPS IRQ per-CPU count before: 5706,0,0,103 after: 5706,0,0,403  gov=ondemand
+  raw PPS offset : n=301 stdev=   877 ns  p1= -1936 p99=  1673 min= -2277 max=  4706
+  pulse jitter   : stdev(diff)/sqrt2=   651 ns   |diff| p99=  2521 max=  4715
+  system clock   : n=19 mean=   58 ns stdev=  211 ns max|x|=  476 ns
+  sys->PHC       : stdev=  21 ns p99|x|=47 ns
+=== 3 + performance governor   [2026-12-16 02:45:22 UTC, 300s]  PPS IRQ per-CPU count before: 5706,0,0,463 after: 5706,0,0,763  gov=performance
+  raw PPS offset : n=300 stdev=   981 ns  p1= -2401 p99=  2850 min= -3688 max=  4125
+  pulse jitter   : stdev(diff)/sqrt2=   641 ns   |diff| p99=  4176 max=  4770
+  system clock   : n=19 mean=   72 ns stdev=  752 ns max|x|= 2483 ns
+  sys->PHC       : stdev=  48 ns p99|x|=230 ns
+=== 4 + CPU3 isolated (services/users on 0-2)   [2026-12-16 02:51:23 UTC, 300s]  PPS IRQ per-CPU count before: 5706,0,0,824 after: 5706,0,0,1124  gov=performance
+  raw PPS offset : n=300 stdev=  1000 ns  p1= -2606 p99=  2348 min= -2904 max=  5998
+  pulse jitter   : stdev(diff)/sqrt2=   699 ns   |diff| p99=  2753 max=  5564
+  system clock   : n=19 mean=  133 ns stdev=  439 ns max|x|=  944 ns
+  sys->PHC       : stdev=  32 ns p99|x|=125 ns
+=== 5 + CPU3 kept awake (nice-19 spin)   [2026-12-16 02:57:23 UTC, 300s]  PPS IRQ per-CPU count before: 5706,0,0,1184 after: 5706,0,0,1484  gov=performance
+  raw PPS offset : n=300 stdev=  3781 ns  p1= -8493 p99=  4836 min= -8591 max=  6869
+  pulse jitter   : stdev(diff)/sqrt2=   625 ns   |diff| p99=  5539 max=  5850
+  system clock   : n=19 mean= 1083 ns stdev= 2380 ns max|x|= 5890 ns
+  sys->PHC       : stdev=  93 ns p99|x|=367 ns
+### Done 2026-12-16T03:02:23Z (runtime settings restored)
+### ASPM experiment 2026-12-16T03:02:58Z
+=== A ASPM L1 off on RP1 link (IRQs CPU0, ondemand)   [2026-12-16 03:03:58 UTC, 300s]  PPS IRQ per-CPU count before: 5801,0,0,1484 after: 6101,0,0,1484  gov=ondemand
+  raw PPS offset : n=299 stdev=  1148 ns  p1= -2844 p99=  2252 min= -3583 max=  2629
+  pulse jitter   : stdev(diff)/sqrt2=   831 ns   |diff| p99=  3227 max=  3328
+  system clock   : n=19 mean= -118 ns stdev=  646 ns max|x|= 1563 ns
+  sys->PHC       : stdev=  31 ns p99|x|=131 ns
+=== B ASPM off + IRQ split (PPS->CPU3, uart+eth0->CPU1)   [2026-12-16 03:09:58 UTC, 300s]  PPS IRQ per-CPU count before: 6101,0,0,1544 after: 6101,0,0,1844  gov=ondemand
+  raw PPS offset : n=299 stdev=   938 ns  p1= -1870 p99=  2451 min= -2616 max=  2857
+  pulse jitter   : stdev(diff)/sqrt2=   739 ns   |diff| p99=  2949 max=  3234
+  system clock   : n=18 mean=  -90 ns stdev=  245 ns max|x|=  930 ns
+  sys->PHC       : stdev=  22 ns p99|x|=54 ns
+### Done 2026-12-16T03:14:58Z (ASPM and IRQ affinity restored)

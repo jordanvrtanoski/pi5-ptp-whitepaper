@@ -1,0 +1,39 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}\usepackage[utf8]{inputenc}\usepackage{lmodern,microtype}
+\usepackage[margin=25mm]{geometry}
+\usepackage{amsmath,amssymb,booktabs,tabularx,longtable,array,graphicx,xcolor,enumitem,caption,float}
+\usepackage{needspace}\usepackage{listings}\usepackage{tikz}\usetikzlibrary{arrows.meta,positioning,calc,fit}
+\usepackage[hidelinks]{hyperref}
+\definecolor{accent}{HTML}{1b64be}\definecolor{soft}{HTML}{f3f6fb}\definecolor{ink}{HTML}{666666}
+\hypersetup{pdftitle={A GPS-Disciplined PTP Grandmaster on a Raspberry Pi 5},pdfauthor={Jordan Vrtanoski}}
+\captionsetup{font=small,labelfont=bf}\setlist{itemsep=2pt,topsep=4pt}
+\lstset{basicstyle=\ttfamily\footnotesize,backgroundcolor=\color{soft},frame=none,breaklines=true,columns=fullflexible,keepspaces=true,
+  aboveskip=8pt,belowskip=6pt,commentstyle=\color{ink},xleftmargin=4pt,xrightmargin=4pt,showstringspaces=false,upquote=true,literate={-}{{-}}1}
+\newcommand{\code}[1]{\texttt{\small #1}}
+\newcommand{\question}{\paragraph{Question.}}\newcommand{\method}{\paragraph{Method.}}\newcommand{\result}{\paragraph{Result.}}\newcommand{\conclude}{\paragraph{What it means.}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\emergencystretch=2em
+\makeatletter\newcommand{\tabin}[1]{\@@input #1 }\makeatother % \input is not allowed right before a table rule
+\input{build/numbers.tex}\input{code-version.tex}
+\title{\textbf{A GPS-Disciplined PTP Grandmaster\\on a Raspberry Pi 5}\\[6pt]\large Hardware pulse timing, kernel servo, tests and replication guide}
+\author{Jordan Vrtanoski}\date{December 2026}
+\begin{document}
+\maketitle
+\begin{abstract}\noindent
+We turn a Raspberry Pi 5 and a low-cost u-blox NEO-7M GPS module into a PTP grandmaster and NTP server for a telecom lab. The obvious design, a GPS pulse that raises an interrupt, fails on this computer: its GPIO pins sit behind a PCIe link, and the interrupt timestamp came 8 to \lateLoad~µs late (median) and up to \lateWorst~µs late at worst. We replace the interrupt with a small program in the programmable I/O block (PIO) of the RP1 chip. It measures the age of the pulse in hardware, so the delay of the CPU no longer matters. This cuts the pulse jitter from \jitIrq~ns to about 6~ns. A kernel module then steers the hardware clock of the Ethernet port directly. Over 15~minutes with two CPU heat cycles between \cycTmin{} and \cycTmax~°C, that clock stayed within \cycMax~ns of the GPS pulse, with a standard deviation of \cycStd~ns.
+
+These figures describe the error against the GPS pulse, not against UTC. We had no reference clock and no PTP client with a measurable output, so the absolute error is an estimate (Section~\ref{sec:budget}). The paper describes the method, every test including the ones that failed, and the steps to repeat the work.
+\end{abstract}
+\tableofcontents\newpage
+\input{sections/1-intro}
+\input{sections/2-timing}
+\input{sections/3-module}
+\input{sections/4-system}
+\input{sections/5-tests}
+\input{sections/6-limits}
+\input{sections/7-replicate}
+\input{sections/8-end}
+\bibliographystyle{unsrt}\bibliography{references}
+\appendix
+\input{sections/a-reference}
+\end{document}

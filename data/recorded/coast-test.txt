@@ -1,0 +1,10 @@
+### started 2026-12-16T05:45:23Z
+run 1, temp model, steady          offset after 10 s     10  30 s    152  60 s    395 ns
+run 1, temp model, heating         offset after 10 s    169  30 s    477  60 s    175 ns
+run 1, no model  , steady          offset after 10 s    141  30 s    476  60 s   1299 ns
+run 1, no model  , heating         offset after 10 s   -212  30 s  -1720  60 s  -6561 ns
+run 2, temp model, steady          offset after 10 s    -10  30 s    -44  60 s   -103 ns
+run 2, temp model, heating         offset after 10 s    176  30 s    612  60 s    774 ns
+run 2, no model  , steady          offset after 10 s     70  30 s    453  60 s   1353 ns
+run 2, no model  , heating         offset after 10 s   -225  30 s  -1679  60 s  -6561 ns
+### Done 2026-12-16T06:14:40Z

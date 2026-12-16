@@ -1,0 +1,18 @@
+UTC minus GPS fraction (ns)        n=399 mean 1.74 stdev 0.44 min 1.0 max 2.0
+receiver tAcc (ns)                 n=399 mean 19.03 stdev 4.00 min 14.0 max 25.0
+UTC valid flags {7} leap {18}
+qErr (ns)                          n=400 mean -0.51 stdev 6.00 min -10.4 max 10.3
+TIM-TP flags {2} sub {0}
+position X (cm)                    n=420 mean -278.94 stdev 303.62 min -687.0 max 415.0
+position Y (cm)                    n=420 mean 153.85 stdev 685.05 min -1210.0 max 1624.0
+position Z (cm)                    n=420 mean -1270.00 stdev 536.23 min -2258.0 max 0.0
+shift -1 qErr*+0: pulse jitter 4.40 ns (n=358)
+shift -1 qErr*+1: pulse jitter 6.83 ns (n=358)
+shift -1 qErr*-1: pulse jitter 4.51 ns (n=358)
+shift +0 qErr*+0: pulse jitter 4.46 ns (n=357)
+shift +0 qErr*+1: pulse jitter 2.63 ns (n=357)
+shift +0 qErr*-1: pulse jitter 7.83 ns (n=357)
+shift +1 qErr*+0: pulse jitter 4.37 ns (n=356)
+shift +1 qErr*+1: pulse jitter 6.94 ns (n=356)
+shift +1 qErr*-1: pulse jitter 4.31 ns (n=356)
+PHC minus pulse (ns)               n=399 mean -0.55 stdev 12.97 min -41.0 max 55.0

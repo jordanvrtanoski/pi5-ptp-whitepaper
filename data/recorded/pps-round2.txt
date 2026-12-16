@@ -1,0 +1,20 @@
+### Round 2 started 2026-12-16T04:49:41Z (PHC minus GPS pulse)
+=== A kernel steering, gain 0.6 [04:50:41] skipped=0 steps=0 61C
+  calm       n=150/150 mean      4.1 stdev     15.3 p99|x|      48 max|x|      57 ns
+  heating    n=120/120 mean     -9.9 stdev     17.1 p99|x|      49 max|x|      54 ns
+  cooling    n=120/120 mean      5.7 stdev     18.5 p99|x|      47 max|x|      56 ns
+=== B kernel steering, gain 0.3 [04:58:11] skipped=0 steps=0 59C
+  calm       n=150/150 mean     17.1 stdev     18.3 p99|x|      54 max|x|      64 ns
+  heating    n=120/120 mean    -60.2 stdev     36.5 p99|x|     128 max|x|     139 ns
+  cooling    n=120/120 mean     31.0 stdev     32.2 p99|x|      93 max|x|      96 ns
+=== C kernel steering 0.6, full memory load [05:07:12] skipped=0
+  memload    n=120/120 mean     -1.9 stdev     57.2 p99|x|     170 max|x|     176 ns
+=== D chrony every 1 s + phc2sys [05:10:12] skipped=0 steps=0 61C
+  calm       n=150/150 mean     -1.6 stdev     16.9 p99|x|      39 max|x|      46 ns
+  heating    n=120/120 mean     35.0 stdev     94.5 p99|x|     394 max|x|     430 ns
+  cooling    n=120/120 mean    -50.9 stdev     98.1 p99|x|     439 max|x|     481 ns
+=== E chrony every 16 s + phc2sys (old setup) [05:19:43] skipped=0 steps=0 58C
+  calm       n=150/150 mean     93.1 stdev     53.4 p99|x|     192 max|x|     204 ns
+  heating    n=120/120 mean  11359.6 stdev   9838.6 p99|x|   25972 max|x|   26639 ns
+  cooling    n=120/120 mean  -8865.9 stdev  10967.6 p99|x|   24344 max|x|   24698 ns
+### Done 2026-12-16T05:26:13Z

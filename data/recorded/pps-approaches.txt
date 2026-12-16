@@ -1,0 +1,66 @@
+### Approaches started 2026-12-16T03:52:51Z
+=== 1  polling only  [03:53:51 UTC, 240s] 58C missed 0 late-recovered 0
+  pulses 240/240, PIO used 0, ping spread max 0 ns
+  module edge jitter :   310.3 ns  (|2nd diff| p99=1741 max=1981)
+  IRQ minus module   : median 8364 ns stdev 1160 p1 6351 p99 10889 max 11305
+  system clock offset: n=15 mean 385 stdev 249 max|x| 968 ns
+  system->PHC        : rms 26 p99 83 max 148 ns
+=== 2  polling+PIO  [03:58:51 UTC, 240s] 58C missed 0 late-recovered 1
+  pulses 241/240, PIO used 241, ping spread max 42 ns
+  module edge jitter :     7.9 ns  (|2nd diff| p99=45 max=65)
+  polling-only (same pulses):   213.6 ns  (|2nd diff| p99=1776 max=1970)
+  IRQ minus module   : median 8512 ns stdev 1654 p1 7058 p99 11102 max 29500
+  system clock offset: n=15 mean 27 stdev 126 max|x| 298 ns
+  system->PHC        : rms 20 p99 47 max 59 ns
+=== 3  PIO only  [04:03:51 UTC, 240s] 57C missed 0 late-recovered 0
+  pulses 240/240, PIO used 240, ping spread max 36 ns
+  module edge jitter :     5.5 ns  (|2nd diff| p99=34 max=41)
+  IRQ minus module   : median 13350 ns stdev 1156 p1 11696 p99 16007 max 16620
+  system clock offset: n=15 mean 54 stdev 93 max|x| 224 ns
+  system->PHC        : rms 21 p99 47 max 63 ns
+=== 4  polling+PIO, dedicated CPU3, fixed 1.5 GHz  [04:08:51 UTC, 240s] 56C missed 0 late-recovered 0
+  pulses 240/240, PIO used 240, ping spread max 41 ns
+  module edge jitter :     6.0 ns  (|2nd diff| p99=39 max=45)
+  polling-only (same pulses):   176.9 ns  (|2nd diff| p99=1081 max=1239)
+  IRQ minus module   : median 8366 ns stdev 2088 p1 6960 p99 11250 max 29689
+  system clock offset: n=15 mean 100 stdev 61 max|x| 177 ns
+  system->PHC        : rms 21 p99 47 max 69 ns
+=== 5  PIO only, dedicated CPU3, fixed 1.5 GHz  [04:13:51 UTC, 240s] 56C missed 0 late-recovered 0
+  pulses 240/240, PIO used 240, ping spread max 36 ns
+  module edge jitter :     6.0 ns  (|2nd diff| p99=35 max=38)
+  IRQ minus module   : median 13622 ns stdev 1209 p1 11822 p99 16747 max 18530
+  system clock offset: n=15 mean -42 stdev 111 max|x| 255 ns
+  system->PHC        : rms 20 p99 47 max 57 ns
+=== 6  polling+PIO, dedicated CPU3, fixed 2.4 GHz  [04:18:51 UTC, 240s] 65C missed 0 late-recovered 0
+  pulses 239/240, PIO used 239, ping spread max 50 ns
+  module edge jitter :     7.3 ns  (|2nd diff| p99=46 max=48)
+  polling-only (same pulses):   185.9 ns  (|2nd diff| p99=1239 max=1368)
+  IRQ minus module   : median 6912 ns stdev 1734 p1 5571 p99 17213 max 24287
+  system clock offset: n=15 mean -1184 stdev 1813 max|x| 4904 ns
+  system->PHC        : rms 93 p99 440 max 753 ns
+=== 7  PIO only, dedicated CPU3, fixed 2.4 GHz  [04:23:51 UTC, 240s] 65C missed 0 late-recovered 0
+  pulses 241/240, PIO used 241, ping spread max 38 ns
+  module edge jitter :     7.6 ns  (|2nd diff| p99=42 max=46)
+  IRQ minus module   : median 12872 ns stdev 1196 p1 11069 p99 16654 max 17626
+  system clock offset: n=15 mean 169 stdev 460 max|x| 766 ns
+  system->PHC        : rms 25 p99 63 max 87 ns
+=== 8  polling+PIO, full CPU load, no dedicated CPU  [04:28:51 UTC, 240s] 78C missed 0 late-recovered 6
+  pulses 240/240, PIO used 238, ping spread max 317 ns
+  module edge jitter :    94.0 ns  (|2nd diff| p99=910 max=1717)
+  polling-only (same pulses):   350.9 ns  (|2nd diff| p99=2072 max=2191)
+  IRQ minus module   : median 21172 ns stdev 6417 p1 13263 p99 40530 max 74948
+  system clock offset: n=15 mean 3216 stdev 1815 max|x| 6819 ns
+  system->PHC        : rms 121 p99 488 max 661 ns
+=== 9  PIO only, full CPU load, no dedicated CPU  [04:33:52 UTC, 240s] 82C missed 0 late-recovered 0
+  pulses 240/240, PIO used 240, ping spread max 251 ns
+  module edge jitter :    68.9 ns  (|2nd diff| p99=636 max=740)
+  IRQ minus module   : median 32476 ns stdev 6682 p1 20242 p99 50597 max 59677
+  system clock offset: n=14 mean 586 stdev 323 max|x| 997 ns
+  system->PHC        : rms 36 p99 93 max 141 ns
+=== 10 PIO only, full CPU load, dedicated CPU3  [04:38:53 UTC, 240s] 77C missed 0 late-recovered 0
+  pulses 240/240, PIO used 240, ping spread max 267 ns
+  module edge jitter :    59.6 ns  (|2nd diff| p99=370 max=440)
+  IRQ minus module   : median 28071 ns stdev 5375 p1 17514 p99 39953 max 47364
+  system clock offset: n=15 mean -1670 stdev 1629 max|x| 5101 ns
+  system->PHC        : rms 91 p99 424 max 602 ns
+### Done 2026-12-16T04:42:53Z

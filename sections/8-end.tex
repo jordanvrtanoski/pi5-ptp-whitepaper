@@ -1,0 +1,7 @@
+\section{Conclusion}
+The GPIO interrupt of the Raspberry Pi~5 is unsuitable for precise timing, but the chip that causes the problem also contains the remedy. A twelve-instruction PIO program measures the age of the pulse, and the delay of the CPU drops out. Because the network clock is in the same chip, most of the PCIe delay should cancel for PTP as well. A simple servo in the kernel then keeps that clock within some tens of nanoseconds of the GPS pulse, also while the temperature changes.
+
+Against UTC we can only estimate an error in the order of 0.1 to 0.2~µs. That is useful for a telecom lab, and falls short of a professional reference clock. The next step is a calibration against a trusted reference.
+
+\section*{Acknowledgement}
+Software, measurements and text were produced with the help of Claude (Anthropic), working directly on the Raspberry~Pi described here.

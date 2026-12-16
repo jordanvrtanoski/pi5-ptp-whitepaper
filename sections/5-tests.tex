@@ -1,0 +1,93 @@
+\section{Tests}\label{sec:tests}
+\subsection{How we measure}
+\paragraph{The ruler.} The GPS pulse is the reference, and the PIO method reads it. The results are therefore errors \emph{against the pulse}. An error in the pulse itself stays invisible.
+\paragraph{Pulse jitter.} The free-running CPU counter drifts, but smoothly. If $t_k$ is the counter value at pulse $k$, the second difference $d_k=t_{k+2}-2t_{k+1}+t_k$ removes a constant offset and a constant frequency error. For independent errors of equal size its standard deviation is $\sqrt{1+4+1}=\sqrt6$ times that of one pulse, so
+\begin{equation}\sigma_\mathrm{pulse}=\operatorname{std}(d_k)/\sqrt6 .\end{equation}
+This needs no other clock and is not influenced by any steering.
+\paragraph{Heat.} Programs that keep all four CPUs busy raise the CPU from about 60 to over 80~°C within a minute. This is a hard test for the crystals and easy to repeat.
+\paragraph{Conditions.} Ubuntu 26.04, kernel 7.0.0-1024-raspi, one board, one receiver, weak GPS reception (20 to 34~dBHz). Each configuration ran for 4 to 10~minutes, most of them once. Differences of a few nanoseconds between single runs are not significant.
+
+\subsection{Test 1: tuning the interrupt (failed)}
+\question Can settings fix the interrupt method?
+\method Every variant ran for 5~minutes after 1~minute of settling. The options marked + were added to the one above. Script: \code{pps-jitter-exp.sh}, \code{pps-aspm-exp.sh}.
+\result\mbox{}
+\begin{table}[H]\centering\small\begin{tabular}{lrr}\toprule Setting & Pulse jitter (ns) & Largest clock error seen (ns)\\\midrule
+\tabin{build/tab-tuning.tex}\bottomrule\end{tabular}
+\caption{Interrupt method with system tuning. The second column uses $\operatorname{std}(t_{k+1}-t_k)/\sqrt2$ of chrony's offsets. The last column is relative to the interrupt, so it does not show the delay of 8~µs and more.}\label{tab:tuning}\end{table}
+\conclude Nothing helped decisively. We first concluded that the jitter was a limit of the hardware. That was wrong: it is a limit of the \emph{method}. The next test shows it.
+
+\subsection{Test 2: polling, PIO or both}
+\question Which capture method is best, does it need its own CPU, and does it survive load?
+\needspace{.2\textheight}\method Ten variants, 4~minutes each, with the interrupt recorded for the same pulses. ``Own CPU'' means that all other programs were kept off CPU~3. Full load means four programs that copy memory without pause. Script: \code{pps-approaches.sh}.
+\needspace{.36\textheight}\result\mbox{}
+\begin{table}[H]\centering\footnotesize\setlength{\tabcolsep}{4pt}\begin{tabular}{lrrrrrr}\toprule & & \multicolumn{2}{c}{Pulse (ns)} & \multicolumn{2}{c}{Interrupt late (µs)} & System clock\\\cmidrule(lr){3-4}\cmidrule(lr){5-6}
+Method & Pulses & jitter & 99\,\% of $|d_k|$ & median & worst & worst (ns)\\\midrule
+\tabin{build/tab-round1.tex}\bottomrule\end{tabular}
+\caption{Capture methods. The system clock was steered by chrony every 16~s in this test.}\label{tab:round1}\end{table}
+\begin{figure}[H]\centering\includegraphics{build/fig-capture.pdf}\caption{The same 240 pulses, timed by polling and by the PIO.}\label{fig:capture}\end{figure}
+\conclude
+\begin{itemize}
+\item Polling is limited by the duration of one read, about 1~µs. The PIO is some 40 times better (\jitPio~ns against \jitPoll~ns).
+\item A dedicated CPU and a fixed CPU clock brought nothing for the pulse. The PIO had already removed the CPU from the measurement.
+\item Under load the PIO jitter grows to \jitPioLoad~ns, because the memory traffic also delays the pings. No pulse was lost.
+\item The system clock got \emph{worse} in some variants although the pulse was fine. The weak point had moved: chrony corrected too rarely to follow the changing temperature. This led to Test~3.
+\end{itemize}
+
+\subsection{Test 3: who steers the network clock?}\label{sec:round2}
+\question The usual chain is pulse $\to$ chrony $\to$ system clock $\to$ \code{phc2sys} $\to$ PHC. Is steering the PHC directly from the kernel better?
+\method For each variant 150~s calm, 120~s of heating and 120~s of cooling. The module recorded the PHC against the pulse in all variants. Script: \code{pps-round2.sh}.
+\needspace{.36\textheight}\result\mbox{}
+\begin{table}[H]\centering\small\begin{tabular}{lrrrrrr}\toprule & \multicolumn{3}{c}{Standard deviation (ns)} & \multicolumn{3}{c}{Largest error (ns)}\\\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+Steering & calm & heating & cooling & calm & heating & cooling\\\midrule\tabin{build/tab-round2.tex}\bottomrule\end{tabular}
+\caption{PHC minus GPS pulse for four ways of steering.}\label{tab:round2}\end{table}
+\begin{figure}[H]\centering\includegraphics{build/fig-round2.pdf}\caption{Temperature changes separate the methods. Note the different scales: ns, ns and µs.}\label{fig:round2}\end{figure}
+\conclude When it is calm, all methods look good. A test without temperature change would have hidden a difference of a factor of more than 400. The conventional chain with a correction every 16~s was wrong by \worstE~ns. The kernel servo with $a=0.6$ stayed within \worstA~ns. The lower gain 0.3 is smoother in theory but follows the heat too slowly (\worstB~ns). With all CPUs copying memory the kernel servo reached \memStd~ns standard deviation and \memMax~ns worst.
+
+\subsection{Test 4: fifteen minutes with two heat cycles}
+\method \cycN~s with the final servo, heating all CPUs for 150~s, later two CPUs for 150~s. Script: \code{thermal-cycles.sh}.
+\result
+\begin{figure}[H]\centering\includegraphics{build/fig-cycles.pdf}\caption{The servo follows the crystal, which moves by about 0.4~ppm, and keeps the PHC on the pulse.}\label{fig:cycles}\end{figure}
+All \cycN~pulses were used. The PHC had a mean offset of \cycMean~ns, a standard deviation of \cycStd~ns, 99\,\% of the values within \cycPnn~ns and a worst value of \cycMax~ns.
+\conclude The goal of $\pm$1~µs against GPS is met with a wide margin. The remaining noise is close to the 20~ns step of the PHC.
+
+\subsection{Test 5: without GPS}\label{sec:coast}
+\question How fast does the clock drift without GPS, and does the temperature model help?
+\method First on paper: the model was fitted to the first heat cycle of Test~4 and judged on the second, which it had not seen (Table~\ref{tab:model}). Then live: with \code{coast\_test=1} the module ignores the pulse for steering but still records the true error. Eight runs of 60~s. Scripts: \code{phc-temp-model.py}, \code{coast-test.sh}.
+\result\mbox{}
+\begin{table}[H]\centering\small
+\begin{minipage}[t]{.36\linewidth}\centering\begin{tabular}[t]{lrr}\toprule Without GPS & no model & model\\\midrule\tabin{build/tab-model.tex}\bottomrule\end{tabular}\caption{Replayed second heat cycle, RMS error in ns.}\label{tab:model}\end{minipage}\hfill
+\begin{minipage}[t]{.58\linewidth}\centering\begin{tabular}[t]{llrrrr}\toprule CPU & Model & Run & 10 s & 30 s & 60 s\\\midrule\tabin{build/tab-coast.tex}\bottomrule\end{tabular}\caption{Live runs, error in ns.}\label{tab:coast}\end{minipage}\end{table}
+\begin{figure}[H]\centering\includegraphics{build/fig-coast.pdf}\caption{Live runs without GPS. Solid: run 1, dashed: run 2. The two runs without model under heating coincide.}\label{fig:coast}\end{figure}
+\conclude The model helped in each live comparison after 30 and 60~s. The largest gain was under heating: at most 0.8~µs instead of 6.6~µs after one minute. Two runs per case show the direction, not a guaranteed limit. In all runs the error stayed below 1~µs for 10~s, and with the model for 60~s. The default holdover of 30~s follows from this. It is very short compared with commercial clocks, which use much better oscillators.
+
+\subsection{Test 6: the receiver's rounding error}\label{sec:qerrtest}
+\method For 24~minutes the correction was switched on and off every 4~minutes. Script: \code{qerr-ab.sh}. The sign and the assignment to the second were tested by trying all nine combinations of sign ($+$, $0$, $-$) and second (previous, same, next).
+\result
+\begin{figure}[H]\centering\includegraphics{build/fig-qerr.pdf}\caption{One minute of pulses after removal of the slow drift. Without correction the typical sawtooth of GPS receivers appears.}\label{fig:qerr}\end{figure}
+``Same second, positive sign'' reduced the pulse jitter from \qRaw{} to \qCor~ns. The wrong sign with the right second raised it to 13.4~ns. Two wrong combinations, negative sign with the previous or the next second, also improved it a little, to 5.2~ns. Such a side effect is possible because neighbouring rounding errors are related. It shows why one should try all variants and not stop at the first improvement. The standard deviation of the PHC hardly changed (\qPhcOff{} to \qPhcOn~ns).
+\conclude The measurement got better, the clock did not. The PHC's own resolution now dominates. The correction stays on, because it prevents slow errors when the sawtooth lingers on one side.
+
+\subsection{Test 7: is it the right time at all?}
+\method For 7~minutes we compared the system clock with eight public NTP servers, among them NIST, Google and the German PTB. Script: \code{utc-check.py}. We also read the receiver's own estimates.
+\result The best readings differed by 0.02 to 2~ms. Taking the delays into account, the true error lies between $-4.6$ and $+6.0$~ms, if the servers are right. The receiver reported a difference between GPS and UTC below a second of 1 to 2~ns, and an accuracy estimate of 9 to 25~ns.
+\conclude The seconds are numbered correctly, including 18~leap seconds and the 37~s to TAI. The internet cannot say anything about the microseconds.
+
+\subsection{Test 8: restart}
+After a reboot the clock announced class~6 about 29~s after the start of the system. In the following 12~minutes the standard deviation was 13.7~ns and the worst value 48~ns. Seven pulses were missed, all during the start. This test was made before the web page and the interface selection were added, and has not been repeated since.
+
+\subsection{Test 9: the final software}\label{sec:long}
+\method \lrMin~minutes of normal operation with everything running, set up by the installer of the repository. In this time the Pi also built this document, so the temperature changed between \lrTmin{} and \lrTmax~°C.
+\result
+\begin{figure}[H]\centering\includegraphics{build/fig-longrun.pdf}\caption{Normal operation with all services.}\label{fig:long}\end{figure}
+\begin{figure}[H]\centering\includegraphics{build/fig-mtie.pdf}\caption{Stability of the PHC against the pulse. MTIE is the largest change of the error within an interval, TDEV the typical change. The values describe the steering only and cannot be compared with the limits for reference clocks, which apply against an independent reference.}\label{fig:mtie}\end{figure}
+\lrN~pulses were used and \lrMiss{} were missed, \lrQ\,\% had a rounding correction. The mean was \lrMean~ns, the standard deviation \lrStd~ns, 99\,\% were within \lrPnn~ns and the worst value was \lrMax~ns. Over \mtieTau~s the MTIE was \mtieLong~ns.
+
+\subsection{Function tests}
+\begin{table}[H]\centering\small\begin{tabularx}{\linewidth}{lY}\toprule Tested & Result\\\midrule
+PTP profiles & IEEE~1588 default and G.8275.1 send Sync and Announce. G.8275.2, G.8265.1 and 802.1AS start, but need a client or neighbour before they send Sync; not tested further.\\
+Simulated faults & Step of 1000~ns, ramp of 50~ppb, wander of $\pm$200~ns, changed class, priority, UTC offset and leap flag, and silence. Each ended at zero error.\\
+Client list & Works with one \code{ptp4l} client on the same Pi. That client did not steer a clock, and its ``locked'' state was faked to test the display.\\
+Interfaces & Two PTP ports (Ethernet and a VLAN). NTP refused on interfaces that are not selected and answered on selected ones.\\
+Invalid settings & Refused or rolled back, the old service kept running.\\
+Installer & Run on the development Pi over the existing installation. Package selection and module build tested on a clean Ubuntu~26.04, boot changes on copies of the original files. \textbf{Not yet run on a second Pi.}\\\bottomrule
+\end{tabularx}\caption{Function tests.}\end{table}

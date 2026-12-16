@@ -1,0 +1,34 @@
+\section{Limits}\label{sec:limits}
+\subsection{Estimated error against UTC}\label{sec:budget}
+\begin{table}[H]\centering\small\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{42mm}lY}\toprule Source & Size & Basis\\\midrule
+PHC against the pulse & \cycStd~ns typical, \cycMax~ns worst & measured, Test~4\\
+Pulse against GPS time & 30~ns RMS, 60~ns (99\,\%) & data sheet~\cite{neo7}, at good reception. Ours was weak, and the receiver cannot hold a fixed position: its solution wandered by up to 46~m along one axis in 24~minutes.\\
+GPS time against UTC & 1 to 2~ns & reported by the receiver\\
+PCIe, for PTP & up to about $\pm$110~ns, constant & estimate with one assumption, Section~\ref{sec:bias}\\
+PCIe, for NTP & up to $\pm$600~ns, constant & bound from the round trip\\
+Antenna cable & 5~ns per metre & length not measured here, the default of 50~ns is set\\
+Network port & unknown, constant & timestamps are taken before the PHY chip, its delay is not compensated\\\bottomrule
+\end{tabularx}\caption{Error budget.}\label{tab:budget}\end{table}
+
+The variable part is some tens of nanoseconds. The constant part is larger, and unknown until somebody measures it. For PTP we expect a total in the order of 0.1 to 0.2~µs. This is an estimate, \textbf{not a measurement}.
+
+\paragraph{Why not 20 ns?} The receiver's pulse alone exceeds that. The PHC counts in steps of 20~ns, and the constant delays would have to be calibrated to a few nanoseconds. A timing receiver with a fixed-position mode, a better antenna and a calibration would be the first three steps, a network card with a pulse input the fourth. This clock is a lab instrument, not a certified reference clock.
+
+\subsection{What was not tested}
+\begin{itemize}
+\item No independent reference: the absolute error is unknown.
+\item No real PTP client that follows the clock over a network.
+\item One board, one receiver, one place. The longest single recording is about one hour.
+\item Synchronous Ethernet is not possible with this network port.
+\end{itemize}
+
+\subsection{Mistakes worth knowing}
+\begin{enumerate}
+\item \textbf{Trusting the only instrument.} The first report claimed an error of about 1~µs. The interrupt delay of 8 to 14~µs was invisible, since everything was measured with that interrupt.
+\item \textbf{``Hardware limit''.} We declared the jitter a property of the hardware after tuning only the software around it. Look for what the hardware offers before giving up on it.
+\item \textbf{Calm tests.} Three of four steering methods looked fine until the CPU got warm.
+\item \textbf{Restarts.} Restarting chrony or gpsd reconfigures the receiver and costs 2 to 16~s of pulses.
+\item \textbf{Relative steps.} A simulated step added to a running ramp left an error of 50~ns behind. Commands now name the absolute target.
+\item \textbf{Hiding a fault from the watchdog.} After a simulation that did not affect the announcement, the guard once announced class~248 for 10~s. It now subtracts the simulated part before it judges the servo.
+\item \textbf{Signs.} Three quantities had signs that were easy to get wrong: cable delay, qErr and calibration. Test each by changing it and watching the direction.
+\end{enumerate}
